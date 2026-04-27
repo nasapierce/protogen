@@ -30,3 +30,11 @@
 *.exe
 *.out
 *.app
+
+.pio
+.vscode
+test
+lib
+include
+src/assets
+src/secrets.h
