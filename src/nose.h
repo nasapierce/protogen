@@ -1,3 +1,6 @@
+#ifndef NOSE_H
+#define NOSE_H
+
 const unsigned long nose_neutral [] PROGMEM = {
 	// 'neutral, 8x8px
 	0x00ffffff, 0x00ffffff, 0x00ffffff, 0x00000000, 0x00000000, 0x00ffffff, 0x00ffffff, 0x00ffffff, 
@@ -9,3 +12,5 @@ const unsigned long nose_neutral [] PROGMEM = {
 	0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 
 	0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000
 };
+
+#endif

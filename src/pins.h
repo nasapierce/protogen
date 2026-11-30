@@ -1,3 +1,6 @@
+#ifndef PINS_H
+#define PINS_H
+ 
 #define SPIWIFI       SPI  // The SPI port
 #define SPIWIFI_SS    2    // Chip select pin
 #define ESP32_RESETN  4    // Reset pin
@@ -26,3 +29,5 @@ D9  ==> ESP32 D23
 D8  ==> ESP32 D18 / OLED CLK
 D7  ==> 
 */
+
+#endif
