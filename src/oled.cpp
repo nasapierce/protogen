@@ -25,12 +25,16 @@ void drawARGB(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const int32_t *bitmap)
 void drawFace() {
     // eyes
     drawARGB(0, 0, 16, 8, eye_dict[eyes.current_eye].assets[eyes.keyframe]);
-    drawARGB(32, 0, 16, 8, drawFlipped(16, 8, eye_dict[eyes.current_eye].assets[eyes.keyframe]));
+    int32_t flippedEye[128];
+    drawFlipped(16, 8, eye_dict[eyes.current_eye].assets[eyes.keyframe], flippedEye);
+    drawARGB(32, 0, 16, 8, flippedEye);
     // nose
     drawARGB(20, 4, 8, 8, nose_dict[nose.current_nose].assets[nose.keyframe]);
     // maw
     drawARGB(0, 9, 24, 8, maw_dict[maw.current_maw].assets[maw.keyframe]);
-    drawARGB(26, 9, 24, 8, drawFlipped(24, 8, maw_dict[maw.current_maw].assets[maw.keyframe]));
+    int32_t flippedMaw[192];
+    drawFlipped(24, 8, maw_dict[maw.current_maw].assets[maw.keyframe], flippedMaw);
+    drawARGB(26, 9, 24, 8, flippedMaw);
 }
 
 void drawScreen() {

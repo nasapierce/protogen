@@ -49,7 +49,7 @@ extern FaceType nose_dict[1];
 extern FaceType eye_dict[13];
 extern MawType maw_dict[1];
 
-int32_t* drawFlipped(uint8_t width, uint8_t height, const int32_t *image);
+void drawFlipped(uint8_t width, uint8_t height, const int32_t *image, int32_t *flipped);
 int getPixelIndex(uint8_t imageIndex, uint8_t totalWidth, uint8_t matrixWidth = 8, uint8_t matrixHeight = 8);
 void clearNose();
 void setNose( uint8_t nose_=0, uint8_t keyframe=0, bool update=true );

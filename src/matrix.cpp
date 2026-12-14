@@ -59,8 +59,7 @@ Adafruit_NeoPixel pixels = Adafruit_NeoPixel(704, MATRIX, NEO_GRB + NEO_KHZ800);
 // nasa : 255, 207, 102
 uint32_t DEFAULTCOLOR = pixels.Color(255, 120, 0);
 
-int32_t* drawFlipped(uint8_t width, uint8_t height, const int32_t *image) {
-  int32_t* flipped = new int32_t[width * height];
+void drawFlipped(uint8_t width, uint8_t height, const int32_t *image, int32_t *flipped) {
   for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
             // Source index from original
@@ -72,7 +71,6 @@ int32_t* drawFlipped(uint8_t width, uint8_t height, const int32_t *image) {
             flipped[destIndex] = pgm_read_dword(&(image[srcIndex]));
         }
     }
-    return flipped;
 }
 
 int getPixelIndex(uint8_t imageIndex, uint8_t totalWidth, uint8_t matrixWidth, uint8_t matrixHeight ) {
@@ -138,10 +136,11 @@ void setEyes( uint8_t eye_, uint8_t keyframe, bool update ) {
     pixels.setPixelColor( getPixelIndex(i, 16), color );
   }
   
-  int32_t* flipped = drawFlipped(16, 8, eye_dict[eye_].assets[keyframe]);
+  int32_t flipped[128];
+  drawFlipped(16, 8, eye_dict[eye_].assets[keyframe], flipped);
   for (int i = 192; i < 320; ++i) {
     int n = i - 192;
-    uint32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : pgm_read_dword(&(flipped[n]));
+    int32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : flipped[n];
     pixels.setPixelColor( getPixelIndex(n, 16) + 192, color );
   }
 }
@@ -166,10 +165,11 @@ void setMaw( uint8_t maw_, uint8_t keyframe, bool update ) {
       pixels.setPixelColor( getPixelIndex(n, 24) + 320, color );
   }
 
-  int32_t* flipped = drawFlipped(24, 8, maw_dict[maw_].assets[keyframe]);
+  int32_t flipped[192];
+  drawFlipped(24, 8, maw_dict[maw_].assets[keyframe], flipped);
   for (int i = 512; i < 704; ++i) {
     int n = i - 512;
-    uint32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : pgm_read_dword(&(flipped[n]));
+    uint32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : flipped[n];
     pixels.setPixelColor( getPixelIndex(n, 24) + 512, color );
   }
 }

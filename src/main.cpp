@@ -76,5 +76,5 @@ void loop() {
 
   animate();
   pixels.show();
-  // if (needsUpdate) drawScreen();
+  if (needsUpdate) drawScreen();
 }
