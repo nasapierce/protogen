@@ -2,45 +2,10 @@
   Protogen
  */
 
-#include <SPI.h>
-#include <WiFiNINA.h>
-#include <string>
-#include <PDM.h>
-#include <U8g2lib.h>
-
 #include "pins.h"
 #include "matrix.h"
-#include "mic.h"
-#include "secrets.h"
 #include "config.h"
-
-// WiFi variables
-char ssid[] = SECRET_SSID;
-char pass[] = SECRET_PASS;
-int keyIndex = 0;
-
-int led =  LED_BUILTIN;
-int status = WL_IDLE_STATUS;
-WiFiServer server(80);
-
-U8G2_SH1106_128X64_NONAME_F_4W_HW_SPI oled(U8G2_R0, OLED_CS, OLED_DC, OLED_RESET);
-
-// printWiFiStatus
-void printWiFiStatus() {
-  // print the SSID of the network you're attached to:
-  Serial.print("SSID: ");
-  Serial.println(WiFi.SSID());
-
-  // print your WiFi shield's IP address:
-  IPAddress ip = WiFi.localIP();
-  Serial.print("IP Address: ");
-  Serial.println(ip);
-
-  // print where to go in a browser:
-  Serial.print("To see this page in action, open a browser to http://");
-  Serial.println(ip);
-
-}
+#include "oled.h"
 
 // setup
 void setup() {
@@ -50,150 +15,66 @@ void setup() {
   }
   Serial.println("Started");
 
-  // microphone
-  PDM.onReceive(onPDMdata);
-  if (!PDM.begin(1, 16000)) { // Start PDM
-    Serial.println("Failed to start PDM!");
-    while (1);
-  } else {
-    Serial.println("PDM started Successfully!");
-  }
-
-/*oled.begin();
-  oled.clearBuffer();        
-  oled.setFont(u8g2_font_ncenB14_tr);  
-  oled.drawStr(0, 24, "Hello"); 
-  oled.sendBuffer(); */
+  initializeOLED();
 
   pixels.begin();
   pixels.setBrightness(255 * BRIGHTNESS);
   pixels.clear();
   pixels.show();
 
-  pinMode(led, OUTPUT);      // set the LED pin mode
+  setEyes( 0, 0 );
+  setNose( 0, 0 );
+  setMaw( 0, 0 );
+
   pinMode(TOUCH_PIN, INPUT);
+}
 
-  Serial.println("Access Point Web Server");
+void printMemoryUsage() {
+  // Internal Heap (SRAM)
+  uint32_t totalHeap = ESP.getHeapSize();
+  uint32_t freeHeap = ESP.getFreeHeap();
+  uint32_t usedHeap = totalHeap - freeHeap;
+  uint32_t minFreeHeap = ESP.getMinFreeHeap(); // Lowest point since boot
 
-  // Set up the pins!
-  WiFi.setPins(SPIWIFI_SS, SPIWIFI_ACK, ESP32_RESETN, ESP32_GPIO0, &SPIWIFI);
+  Serial.printf("Heap: %u / %u bytes used (%.1f%%)\n", 
+                usedHeap, totalHeap, (usedHeap * 100.0) / totalHeap);
+  Serial.printf("Min Free Heap Ever: %u bytes\n", minFreeHeap);
+  Serial.printf("Largest Free Block: %u bytes\n", ESP.getMaxAllocHeap());
 
-  // check for the WiFi module:
-  if (WiFi.status() == WL_NO_MODULE) {
-    Serial.println("Communication with WiFi module failed!");
-    // don't continue
-    while (true);
+  // External PSRAM (if available on your board)
+  if (psramFound()) {
+    uint32_t totalPsram = ESP.getPsramSize();
+    uint32_t freePsram = ESP.getFreePsram();
+    Serial.printf("PSRAM: %u / %u bytes used\n", totalPsram - freePsram, totalPsram);
   }
-
-  // print the network name (SSID);
-  Serial.print("Creating access point named: ");
-  Serial.println(ssid);
-
-  // Create open network. Change this line if you want to create an WEP network:
-  status = WiFi.beginAP(ssid, pass);
-  if (status != WL_AP_LISTENING) {
-    Serial.println("Creating access point failed");
-    // don't continue
-    while (true);
-  }
-
-  // wait 10 seconds for connection:
-  delay(10000);
-
-  // start the web server on port 80
-  server.begin();
-
-  // you're connected now, so print out the status
-  printWiFiStatus();
 }
 
 // loop
 void loop() {
-  if ( samplesRead ) {
-    int maxVal = 0;
-    for ( int i = 0; i < samplesRead; i++ ) {
-      maxVal = max( maxVal, abs(sampleBuffer[i]) );
-    }
-    if ( maxVal > THREASHOLD ) {
-      Serial.println("ACTIVE");
-    } else {
-      Serial.println("SILENT");
-    }
-    samplesRead = 0;
-  }
+  printMemoryUsage();
   if ( digitalRead(TOUCH_PIN) == HIGH && nose.booped == false ) {
-    setEyes(4, 0, false);
+    setEyes(4, 0); // change to booped eyes but do not update the eyes
     nose.booped = true;
   }
   if ( digitalRead(TOUCH_PIN) == LOW && nose.booped == true ) {
-    setEyes(eyes.current_eye, eyes.keyframe);
+    setEyes(0, 0);
     nose.booped = false;
   }
 
+  unsigned long startMillis = millis();
+  int signalMin = 4095;
+  int signalMax = 0;
+
+  while (millis() - startMillis < SAMPLE_WINDOW_MS) {
+    int sample = analogRead(MIC_PIN);
+    if (sample < signalMin) signalMin = sample;
+    if (sample > signalMax) signalMax = sample;
+  }
+
+  int peakToPeak = signalMax - signalMin;
+  maw.speaking = peakToPeak > 2000;
+
   animate();
   pixels.show();
-
-  // compare the previous status to the current status
-  if (status != WiFi.status()) {
-    // it has changed update the variable
-    status = WiFi.status();
-    if (status == WL_AP_CONNECTED) {
-      // a device has connected to the AP
-      Serial.println("Device connected to AP");
-    } else {
-      // a device has disconnected from the AP, and we are back in listening mode
-      Serial.println("Device disconnected from AP");
-    }
-  }
-  
-  WiFiClient client = server.available();   // listen for incoming clients
-
-  if (client) {                             // if you get a client,
-    Serial.println("new client");           // print a message out the serial port
-    String currentLine = "";                // make a String to hold incoming data from the client
-    while (client.connected()) {            // loop while the client's connected
-      if (client.available()) {             // if there's bytes to read from the client,
-        char c = client.read();             // read a byte, then
-        Serial.write(c);                    // print it out the serial monitor
-        if (c == '\n') {                    // if the byte is a newline character
-
-          // if the current line is blank, you got two newline characters in a row.
-          // that's the end of the client HTTP request, so send a response:
-          if (currentLine.length() == 0) {
-            // HTTP headers always start with a response code (e.g. HTTP/1.1 200 OK)
-            // and a content-type so the client knows what's coming, then a blank line:
-            client.println("HTTP/1.1 200 OK");
-            client.println("Content-type:text/html");
-            client.println();
-
-            // the content of the HTTP response follows the header:
-            client.print("Click <a href=\"/H\">here</a> turn the LED on<br>");
-            client.print("Click <a href=\"/L\">here</a> turn the LED off<br>");
-
-            // The HTTP response ends with another blank line:
-            client.println();
-            // break out of the while loop:
-            break;
-          }
-          else {      // if you got a newline, then clear currentLine:
-            currentLine = "";
-          }
-        }
-        else if (c != '\r') {    // if you got anything else but a carriage return character,
-          currentLine += c;      // add it to the end of the currentLine
-        }
-
-        // Check to see if the client request was "GET /H" or "GET /L":
-        if (currentLine.endsWith("GET /H")) {
-          digitalWrite(led, HIGH);               // GET /H turns the LED on
-        }
-        if (currentLine.endsWith("GET /L")) {
-          digitalWrite(led, LOW);                // GET /L turns the LED off
-        }
-      }
-    }
-    // close the connection:
-    client.stop();
-    Serial.println("client disconnected");
-  }
+  // if (needsUpdate) drawScreen();
 }

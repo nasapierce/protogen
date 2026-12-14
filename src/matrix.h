@@ -8,37 +8,56 @@ extern Adafruit_NeoPixel pixels;
 extern uint32_t DEFAULTCOLOR;
 
 // face structs
-struct {
-    int current_nose = 0;
-    int keyframe = 0;
-    int last_time_animated = -1;
-    double animation_speed = 1;
-    bool booped = false;
-} nose;
+struct Nose {
+    int current_nose;
+    int keyframe;
+    int last_time_animated;
+    double animation_speed;
+    bool booped;
+};
 
-struct {
-    int current_eye = 0;
-    int keyframe = 0;
-    int last_time_animated = -1;
-    double animation_speed = 3;
-} eyes;
+struct Eyes {
+    int current_eye;
+    int keyframe;
+    int last_time_animated;
+    double animation_speed;
+};
 
-struct {
-    int current_maw = 0;
-    int keyframe = 0;
-    int last_time_animated = -1;
-    double animation_speed = 0.1;
-    bool speaking = false;
-} maw;
+struct Maw {
+    int current_maw;
+    int keyframe;
+    int last_time_animated;
+    double animation_speed;
+    bool speaking;
+};
 
-unsigned long* drawFlipped(int width, int height, const unsigned long * image);
-int getPixelIndex(int imageIndex, int totalWidth, int matrixWidth = 8, int matrixHeight = 8);
+struct FaceType {
+    std::vector<const int32_t*> assets;
+    int keyframes;
+    double animation_speed;
+    bool animate;
+};
+
+struct MawType : FaceType {
+    bool speaks;
+};
+
+extern struct Nose nose;
+extern struct Eyes eyes;
+extern struct Maw maw;
+extern FaceType nose_dict[1];
+extern FaceType eye_dict[13];
+extern MawType maw_dict[1];
+
+int32_t* drawFlipped(uint8_t width, uint8_t height, const int32_t *image);
+int getPixelIndex(uint8_t imageIndex, uint8_t totalWidth, uint8_t matrixWidth = 8, uint8_t matrixHeight = 8);
 void clearNose();
-void setNose( int nose_=0, int keyframe=0, bool update=true );
+void setNose( uint8_t nose_=0, uint8_t keyframe=0, bool update=true );
 void clearEyes();
-void setEyes( int eye_=0, int keyframe=0, bool update=true );
+void setEyes( uint8_t eye_=0, uint8_t keyframe=0, bool update=true );
 void clearMaw();
-void setMaw( int maw_=0, int keyframe=0, bool update=true );
+void setMaw( uint8_t maw_=0, uint8_t keyframe=0, bool update=true );
 void animate();
+
 
 #endif

@@ -4,25 +4,42 @@
 #include "eyes.h"
 #include "maws.h"
 #include "pins.h"
+#include "oled.h"
 #include <vector>
 
-struct FaceType {
-    std::vector<const unsigned long*> assets;
-    int keyframes;
-    double animation_speed;
-    bool animate;
+struct Nose nose = {
+  .current_nose = 0,
+  .keyframe = 0,
+  .last_time_animated = -1,
+  .animation_speed = 1,
+  .booped = false
 };
 
-FaceType nose_dict[] = {
+struct Eyes eyes = {
+  .current_eye = 0,
+  .keyframe = 0,
+  .last_time_animated = -1,
+  .animation_speed = 3
+};
+
+struct Maw maw = {
+  .current_maw = 0,
+  .keyframe = 0,
+  .last_time_animated = -1,
+  .animation_speed = 0.1,
+  .speaking = false
+};
+
+FaceType nose_dict[1] = {
     { { nose_neutral }, 1, 1000, false }
 };
 
-FaceType eye_dict[] = {
+FaceType eye_dict[13] = {
     { { eye_neutral }, 2, 3500, false },
     { { eye_heart_0, eye_heart_1, eye_heart_2 }, 3, 1000, true },
     { { eye_joy }, 2, 1000, false },
     { { eye_joyBlush }, 2, 1000, false },
-    { { eye_boop }, 1, 1000, false },
+    { { eye_boop, eye_boop, eye_dizzy_0, eye_dizzy_1, eye_dizzy_0, eye_dizzy_1, eye_dizzy_0, eye_dizzy_1, eye_annoyed, eye_annoyed, eye_annoyed_red, eye_annoyed_red, eye_annoyed_red }, 13, 1000, true },
     { { eye_questionMark }, 1, 1000, false },
     { { eye_flushed }, 2, 1000, false },
     { { eye_dizzy_0, eye_dizzy_1 }, 2, 1000, true },
@@ -33,9 +50,8 @@ FaceType eye_dict[] = {
     { { eye_angry }, 2, 1000, false }
 };
 
-FaceType maw_dict[] = {
-    { { maw_neutral_0, maw_neutral_1, maw_neutral_2, maw_neutral_3, maw_neutral_4, maw_neutral_3, maw_neutral_2, maw_neutral_1 }, 
-        8, 100, true }
+MawType maw_dict[1] = {
+    { { { maw_neutral_0, maw_neutral_1, maw_neutral_2, maw_neutral_3, maw_neutral_4, maw_neutral_3, maw_neutral_2, maw_neutral_1 }, 8, 200, true }, true }
 };
 
 Adafruit_NeoPixel pixels = Adafruit_NeoPixel(704, MATRIX, NEO_GRB + NEO_KHZ800);
@@ -43,8 +59,8 @@ Adafruit_NeoPixel pixels = Adafruit_NeoPixel(704, MATRIX, NEO_GRB + NEO_KHZ800);
 // nasa : 255, 207, 102
 uint32_t DEFAULTCOLOR = pixels.Color(255, 120, 0);
 
-unsigned long* drawFlipped(int width, int height, const unsigned long * image) {
-  unsigned long* flipped = new unsigned long[width * height];
+int32_t* drawFlipped(uint8_t width, uint8_t height, const int32_t *image) {
+  int32_t* flipped = new int32_t[width * height];
   for (int y = 0; y < height; y++) {
         for (int x = 0; x < width; x++) {
             // Source index from original
@@ -59,7 +75,7 @@ unsigned long* drawFlipped(int width, int height, const unsigned long * image) {
     return flipped;
 }
 
-int getPixelIndex(int imageIndex, int totalWidth, int matrixWidth, int matrixHeight ) {
+int getPixelIndex(uint8_t imageIndex, uint8_t totalWidth, uint8_t matrixWidth, uint8_t matrixHeight ) {
     // 1. Convert the flat image index into X and Y coordinates
     int x = imageIndex % totalWidth;
     int y = imageIndex / totalWidth;
@@ -80,12 +96,13 @@ int getPixelIndex(int imageIndex, int totalWidth, int matrixWidth, int matrixHei
 }
 
 void clearNose() {
+    needsUpdate = true;
     for (int i = 128; i < 192; ++i) {
         pixels.setPixelColor( i, pixels.Color(0, 0, 0));
     }
 }
 
-void setNose( int nose_, int keyframe, bool update ) {
+void setNose( uint8_t nose_, uint8_t keyframe, bool update ) {
     clearNose();
     if ( update ) {
         nose.current_nose = nose_;
@@ -100,6 +117,7 @@ void setNose( int nose_, int keyframe, bool update ) {
 }
 
 void clearEyes() {
+    needsUpdate = true;
     for (int i = 0; i < 128; ++i) {
         pixels.setPixelColor( i, pixels.Color(0, 0, 0));
     }
@@ -108,7 +126,7 @@ void clearEyes() {
     }
 }
 
-void setEyes( int eye_, int keyframe, bool update ) {
+void setEyes( uint8_t eye_, uint8_t keyframe, bool update ) {
   clearEyes();
   if ( update ) {
       eyes.current_eye = eye_;
@@ -120,7 +138,7 @@ void setEyes( int eye_, int keyframe, bool update ) {
     pixels.setPixelColor( getPixelIndex(i, 16), color );
   }
   
-  unsigned long* flipped = drawFlipped(16, 8, eye_dict[eye_].assets[keyframe]);
+  int32_t* flipped = drawFlipped(16, 8, eye_dict[eye_].assets[keyframe]);
   for (int i = 192; i < 320; ++i) {
     int n = i - 192;
     uint32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : pgm_read_dword(&(flipped[n]));
@@ -129,12 +147,13 @@ void setEyes( int eye_, int keyframe, bool update ) {
 }
 
 void clearMaw() {
+    needsUpdate = true;
     for (int i = 320; i < 704; ++i) {
         pixels.setPixelColor( i, pixels.Color(0, 0, 0));
     }
 }
 
-void setMaw( int maw_, int keyframe, bool update ) {
+void setMaw( uint8_t maw_, uint8_t keyframe, bool update ) {
   clearMaw();
   if ( update ) {
     maw.current_maw = maw_;
@@ -147,7 +166,7 @@ void setMaw( int maw_, int keyframe, bool update ) {
       pixels.setPixelColor( getPixelIndex(n, 24) + 320, color );
   }
 
-  unsigned long* flipped = drawFlipped(24, 8, maw_dict[maw_].assets[keyframe]);
+  int32_t* flipped = drawFlipped(24, 8, maw_dict[maw_].assets[keyframe]);
   for (int i = 512; i < 704; ++i) {
     int n = i - 512;
     uint32_t color = ( flipped[n] == 0x00ffffff ) ? DEFAULTCOLOR : pgm_read_dword(&(flipped[n]));
@@ -164,11 +183,11 @@ void animate() {
     } else {
       nose.keyframe = 0;
     }
-    setNose( nose.current_nose, nose.keyframe );
     nose.last_time_animated = now;
   }
+  setNose( nose.current_nose, nose.keyframe );
   // blink
-  if ( now >= eyes.last_time_animated + eyes.animation_speed && !eye_dict[eyes.current_eye].animate && !nose.booped ) {
+  /*if ( now >= eyes.last_time_animated + eyes.animation_speed && !eye_dict[eyes.current_eye].animate && !nose.booped ) {
     if ( eyes.keyframe + 1 < eye_dict[eyes.current_eye].keyframes ) {
       eyes.keyframe++;
       eyes.animation_speed = 250;
@@ -178,9 +197,9 @@ void animate() {
       setEyes( eyes.current_eye, eyes.keyframe );
     }
     eyes.last_time_animated = now;
-  }
+  }*/
   // eyes
-  if ( now >= eyes.last_time_animated + eyes.animation_speed && eye_dict[eyes.current_eye].animate && !nose.booped ) {
+  if ( now >= eyes.last_time_animated + eyes.animation_speed && eye_dict[eyes.current_eye].animate ) {
     if ( eyes.keyframe + 1 < eye_dict[eyes.current_eye].keyframes ) {
       eyes.keyframe++;
     } else {
@@ -189,9 +208,8 @@ void animate() {
     setEyes( eyes.current_eye, eyes.keyframe );
     eyes.last_time_animated = now;
   }
-/*
-  // speaking
-  if ( now >= maw.last_time_animated + maw.animation_speed && maw_dict[maw.current_maw].animate && maw.speaking ) {
+  // maw
+  if ( now >= maw.last_time_animated + maw.animation_speed && maw_dict[maw.current_maw].animate && !maw_dict[maw.current_maw].speaks ) {
     if ( maw.keyframe + 1 < maw_dict[maw.current_maw].keyframes ) {
       maw.keyframe++;
     } else {
@@ -200,20 +218,20 @@ void animate() {
     setMaw( maw.current_maw, maw.keyframe );
     maw.last_time_animated = now;
   }
-  if ( now >= maw.last_time_animated + maw.animation_speed && maw_dict[maw.current_maw].animate && !maw.speaking ) {
+  // animate maw when speaking
+  if ( now >= maw.last_time_animated + maw.animation_speed && maw_dict[maw.current_maw].animate && maw_dict[maw.current_maw].speaks && maw.speaking ) {
+    if ( maw.keyframe + 1 < maw_dict[maw.current_maw].keyframes ) {
+      maw.keyframe++;
+    } else {
+      maw.keyframe = 0;
+    }
+    setMaw( maw.current_maw, maw.keyframe );
+    maw.last_time_animated = now;
+  }
+  // reset back to frame 0 when not speaking
+  if ( now >= maw.last_time_animated + maw.animation_speed && maw_dict[maw.current_maw].animate && maw_dict[maw.current_maw].speaks && !maw.speaking ) {
     maw.keyframe = 0;
     setMaw( maw.current_maw, maw.keyframe );
     maw.last_time_animated = now;
   }
-  // maw
-  if ( now >= maw.last_time_animated + maw.animation_speed && !maw_dict[maw.current_maw].animate ) {
-    if ( maw.keyframe + 1 < maw_dict[maw.current_maw].keyframes ) {
-      maw.keyframe++;
-    } else {
-      maw.keyframe = 0;
-    }
-    setMaw( maw.current_maw, maw.keyframe );
-    maw.last_time_animated = now;
-  }
-*/
 }
